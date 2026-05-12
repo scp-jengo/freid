@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FreID Architecture — Why This Is the Right Design</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #05050f; color: #f0f0ff; font-family: system-ui, sans-serif; line-height: 1.7; padding: 2rem; }
+    .wrap { max-width: 860px; margin: 0 auto; }
+    h1 { font-size: 2.2rem; font-weight: 800; margin-bottom: .4rem; }
+    h1 span { color: #60a5fa; }
+    .sub { color: #94a3b8; margin-bottom: 3rem; font-size: 1.05rem; }
+    h2 { font-size: 1.25rem; font-weight: 700; margin: 2.5rem 0 .75rem; color: #e2e8f0; border-left: 3px solid #3b82f6; padding-left: .75rem; }
+    h3 { font-size: 1rem; font-weight: 600; color: #93c5fd; margin: 1.2rem 0 .4rem; }
+    p { color: #94a3b8; margin-bottom: .8rem; }
+    strong { color: #e2e8f0; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin: 1.2rem 0; }
+    .card { background: #0f172a; border: 1px solid #1e293b; border-radius: 12px; padding: 1.2rem; }
+    .card .label { font-size: .75rem; color: #64748b; margin-bottom: .3rem; text-transform: uppercase; letter-spacing: .05em; }
+    .card .value { font-size: .95rem; color: #e2e8f0; font-weight: 500; }
+    .card .note { font-size: .8rem; color: #64748b; margin-top: .3rem; }
+    table { width: 100%; border-collapse: collapse; margin: 1.2rem 0; font-size: .9rem; }
+    th { text-align: left; padding: .6rem 1rem; background: #0f172a; color: #64748b; font-weight: 600; font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; }
+    td { padding: .6rem 1rem; border-top: 1px solid #1e293b; color: #94a3b8; vertical-align: top; }
+    td strong { color: #e2e8f0; }
+    .tag { display: inline-block; padding: .15rem .5rem; border-radius: 4px; font-size: .75rem; font-weight: 600; }
+    .tag.green { background: #052e16; color: #4ade80; border: 1px solid #166534; }
+    .tag.blue { background: #0c1a3a; color: #60a5fa; border: 1px solid #1d4ed8; }
+    .tag.amber { background: #1c1003; color: #fbbf24; border: 1px solid #78350f; }
+    .flow { background: #0f172a; border: 1px solid #1e293b; border-radius: 12px; padding: 1.5rem; margin: 1.2rem 0; }
+    .flow-step { display: flex; gap: 1rem; margin-bottom: .8rem; align-items: flex-start; }
+    .flow-step:last-child { margin-bottom: 0; }
+    .step-num { background: #1d4ed8; color: white; width: 1.6rem; height: 1.6rem; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: .75rem; font-weight: 700; flex-shrink: 0; margin-top: .1rem; }
+    .step-text { color: #94a3b8; font-size: .9rem; }
+    .step-text strong { color: #e2e8f0; }
+    .highlight { background: #0c1a3a; border: 1px solid #1d4ed8; border-radius: 12px; padding: 1.2rem 1.5rem; margin: 1.2rem 0; }
+    .highlight p { margin: 0; color: #93c5fd; }
+    .shares { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .75rem; margin: 1.2rem 0; }
+    .share { background: #0f172a; border: 1px solid #1e293b; border-radius: 10px; padding: 1rem; text-align: center; }
+    .share .s-label { font-size: .7rem; color: #64748b; text-transform: uppercase; letter-spacing: .05em; margin-bottom: .3rem; }
+    .share .s-name { font-size: .9rem; font-weight: 600; color: #e2e8f0; margin-bottom: .3rem; }
+    .share .s-enc { font-size: .75rem; color: #64748b; }
+    .share.special { border-color: #1d4ed8; }
+    .share.special .s-name { color: #60a5fa; }
+    hr { border: none; border-top: 1px solid #1e293b; margin: 3rem 0; }
+    .why { background: #0a0a0f; border: 1px solid #1e293b; border-radius: 12px; padding: 1.5rem; margin: 1.2rem 0; }
+    .why-item { display: flex; gap: .75rem; margin-bottom: .75rem; }
+    .why-item:last-child { margin-bottom: 0; }
+    .why-icon { font-size: 1.1rem; flex-shrink: 0; }
+    .why-text { font-size: .9rem; color: #94a3b8; }
+    .why-text strong { color: #e2e8f0; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>Fre<span>ID</span> Architecture</h1>
+  <p class="sub">Why this design guarantees a decentralized identity that only you can control — with 2FA, selective disclosure, and recovery for every failure scenario.</p>
+
+  <!-- THE CORE PRINCIPLE -->
+  <h2>The Core Principle</h2>
+  <p>Your identity is a <strong>cryptographic keypair</strong>. Nobody issues it to you. Nobody can revoke it. The private key is yours — and it never exists in one place. It is split into five shares using <strong>Shamir's Secret Sharing</strong>, and any <strong>three</strong> of those five shares reconstruct it. Two shares reveal nothing.</p>
+
+  <div class="highlight">
+    <p>The government cannot take your identity. A cloud provider cannot give it away. A hacker who steals two shares learns nothing. Only you — with three pieces of yourself — can reconstruct it.</p>
+  </div>
+
+  <!-- THE FIVE SHARES -->
+  <h2>The Five Shares — 3-of-5 Threshold</h2>
+  <p>Your private key is split into five shares. Any three reconstruct the key. Each share is encrypted differently.</p>
+
+  <div class="shares">
+    <div class="share special">
+      <div class="s-label">Share 1</div>
+      <div class="s-name">Your Device</div>
+      <div class="s-enc">Password + WebAuthn biometric</div>
+    </div>
+    <div class="share special">
+      <div class="s-label">Share 2</div>
+      <div class="s-name">Cloud A</div>
+      <div class="s-enc">Biometric key (derived)</div>
+    </div>
+    <div class="share special">
+      <div class="s-label">Share 3</div>
+      <div class="s-name">Cloud B</div>
+      <div class="s-enc">Biometric key (derived)</div>
+    </div>
+    <div class="share">
+      <div class="s-label">Share 4</div>
+      <div class="s-name">Paper QR</div>
+      <div class="s-enc">Recovery passphrase (written, stored offline)</div>
+    </div>
+    <div class="share">
+      <div class="s-label">Share 5</div>
+      <div class="s-name">Social</div>
+      <div class="s-enc">Split between 2 trusted contacts (each has half)</div>
+    </div>
+  </div>
+
+  <p>The two cloud providers each hold one share, encrypted with your biometric key. <strong>Neither cloud provider alone can reconstruct your identity</strong> — they would need to cooperate AND have your biometric key. This is structurally impossible to coerce.</p>
+
+  <!-- BIOMETRIC KEY -->
+  <h2>The Biometric Key — Two Layers</h2>
+  <p>Your biometric key is derived in two layers so that a device change or biometric change never locks you out permanently.</p>
+
+  <table>
+    <tr>
+      <th>Layer</th>
+      <th>What it is</th>
+      <th>Used for</th>
+    </tr>
+    <tr>
+      <td><strong>Layer 1 — WebAuthn</strong></td>
+      <td>Device biometric (Face ID / fingerprint) generates a consistent key via FIDO2 standard</td>
+      <td>Encrypts Share 1 on your device. Fast, always available.</td>
+    </tr>
+    <tr>
+      <td><strong>Layer 2 — Biometric Anchor</strong></td>
+      <td>A stable hash derived from your biometric template via fuzzy extractor, stored encrypted with your recovery passphrase</td>
+      <td>Encrypts Shares 2 and 3 at cloud providers. Body-bound, not device-bound.</td>
+    </tr>
+  </table>
+
+  <p>The biometric anchor is derived once during registration, stored encrypted with your recovery passphrase (from Share 4). If your biometrics ever change — injury, new device sensor, ageing — you use the recovery flow to re-derive.</p>
+
+  <!-- RECOVERY FLOWS -->
+  <h2>Every Recovery Scenario</h2>
+
+  <h3>Lost your device</h3>
+  <div class="flow">
+    <div class="flow-step"><div class="step-num">1</div><div class="step-text">Use <strong>Cloud A + Cloud B + Paper QR</strong> (Shares 2, 3, 4 = 3 of 5)</div></div>
+    <div class="flow-step"><div class="step-num">2</div><div class="step-text">Reconstruct key, register new device, re-encrypt Share 1</div></div>
+  </div>
+
+  <h3>Lost Paper QR</h3>
+  <div class="flow">
+    <div class="flow-step"><div class="step-num">1</div><div class="step-text">Use <strong>Device + Cloud A + Cloud B</strong> (Shares 1, 2, 3 = 3 of 5)</div></div>
+    <div class="flow-step"><div class="step-num">2</div><div class="step-text">Reconstruct key, print a new QR</div></div>
+  </div>
+
+  <h3>Biometrics changed (injury, sensor change)</h3>
+  <div class="flow">
+    <div class="flow-step"><div class="step-num">1</div><div class="step-text"><strong>Device + Paper QR + Social</strong> (Shares 1, 4, 5 = 3 of 5) — no biometric needed</div></div>
+    <div class="flow-step"><div class="step-num">2</div><div class="step-text">Reconstruct key, re-derive new biometric anchor, re-encrypt Shares 2 and 3</div></div>
+  </div>
+
+  <h3>Lost device + biometrics changed</h3>
+  <div class="flow">
+    <div class="flow-step"><div class="step-num">1</div><div class="step-text"><strong>Paper QR + Social</strong> = only 2 shares. Not enough alone.</div></div>
+    <div class="flow-step"><div class="step-num">2</div><div class="step-text">Trusted Contact 1 + Trusted Contact 2 must both cooperate to provide Share 5</div></div>
+    <div class="flow-step"><div class="step-num">3</div><div class="step-text"><strong>Paper QR + Social (both contacts)</strong> = 3 of 5. Full reconstruction. No central party involved.</div></div>
+  </div>
+
+  <h3>Truly catastrophic — lost everything except social</h3>
+  <div class="flow">
+    <div class="flow-step"><div class="step-num">1</div><div class="step-text">Both trusted contacts bring Share 5. Paper QR brings Share 4.</div></div>
+    <div class="flow-step"><div class="step-num">2</div><div class="step-text">Register a new device on-site — adds Share 1 back immediately.</div></div>
+    <div class="flow-step"><div class="step-num">3</div><div class="step-text">3 of 5 reached. Identity reconstructed. Redistribute all shares fresh.</div></div>
+  </div>
+
+  <hr>
+
+  <!-- CREDENTIALS -->
+  <h2>Selective Disclosure — Storing and Sharing Information</h2>
+  <p>Your FreID holds <strong>Verifiable Credentials</strong>: signed claims about you from issuers (municipality, employer, bank). Each credential contains individual attributes. You choose which to reveal.</p>
+
+  <table>
+    <tr>
+      <th>Role</th>
+      <th>Who</th>
+      <th>What they do</th>
+    </tr>
+    <tr>
+      <td><strong>Issuer</strong></td>
+      <td>Municipality, employer, bank</td>
+      <td>Signs a credential: "Jan de Vries, born 1988, address Amsterdam"</td>
+    </tr>
+    <tr>
+      <td><strong>Holder</strong></td>
+      <td>You</td>
+      <td>Stores the credential in your FreID wallet. Chooses what to reveal.</td>
+    </tr>
+    <tr>
+      <td><strong>Verifier</strong></td>
+      <td>Bar, website, landlord</td>
+      <td>Receives only what you chose — e.g. "age > 18" — and verifies the issuer's signature</td>
+    </tr>
+  </table>
+
+  <p>Implementation: <strong>SD-JWT</strong> (Selective Disclosure JWT). Each attribute is individually hashed. You reveal only the pre-image of the hashes you choose. The issuer's ML-DSA signature covers all hashes, so partial disclosure is cryptographically verifiable.</p>
+
+  <div class="highlight">
+    <p>A bar sees: "Over 18: ✓, signed by Gemeente Amsterdam." Nothing else. Not your name. Not your address. Not your BSN. This is technically impossible with DigiD today.</p>
+  </div>
+
+  <!-- THE BLOCKCHAIN ROLE -->
+  <h2>What Goes on the Blockchain (IOTA)</h2>
+  <p>Only what needs to be public and immutable goes on-chain. Your personal data never does.</p>
+
+  <div class="grid">
+    <div class="card">
+      <div class="label">On-chain ✓</div>
+      <div class="value">Your DID document</div>
+      <div class="note">Public key only. No personal data.</div>
+    </div>
+    <div class="card">
+      <div class="label">On-chain ✓</div>
+      <div class="value">Revocation registry</div>
+      <div class="note">Hashes of revoked credentials. No content.</div>
+    </div>
+    <div class="card">
+      <div class="label">Off-chain ✗</div>
+      <div class="value">Your credentials</div>
+      <div class="note">Stored only by you. GDPR compliant.</div>
+    </div>
+    <div class="card">
+      <div class="label">Off-chain ✗</div>
+      <div class="value">Your Shamir shares</div>
+      <div class="note">Distributed by you, encrypted by you.</div>
+    </div>
+  </div>
+
+  <p>IOTA is chosen because it is <strong>feeless</strong> (no transaction cost per DID update), has a built-in Identity framework, and is actively building toward post-quantum security.</p>
+
+  <!-- CRYPTO STACK -->
+  <h2>The Cryptography Stack</h2>
+  <table>
+    <tr>
+      <th>Purpose</th>
+      <th>Algorithm</th>
+      <th>Why</th>
+    </tr>
+    <tr>
+      <td>Identity signing</td>
+      <td><strong>ML-DSA (Dilithium)</strong></td>
+      <td>NIST post-quantum standard 2024. Quantum-safe.</td>
+    </tr>
+    <tr>
+      <td>Key splitting</td>
+      <td><strong>Shamir's Secret Sharing</strong></td>
+      <td>Information-theoretically secure. 1 share = zero information.</td>
+    </tr>
+    <tr>
+      <td>Share encryption</td>
+      <td><strong>AES-256-GCM</strong></td>
+      <td>Authenticated encryption. Standard, audited.</td>
+    </tr>
+    <tr>
+      <td>Biometric key (device)</td>
+      <td><strong>WebAuthn / FIDO2</strong></td>
+      <td>Hardware-backed, biometric-unlocked. No password stored.</td>
+    </tr>
+    <tr>
+      <td>Biometric key (body)</td>
+      <td><strong>Fuzzy extractor</strong></td>
+      <td>Derives stable key from noisy biometric. Body-bound.</td>
+    </tr>
+    <tr>
+      <td>Credential format</td>
+      <td><strong>SD-JWT + ML-DSA</strong></td>
+      <td>W3C standard, selective disclosure, quantum-safe signatures.</td>
+    </tr>
+    <tr>
+      <td>Key derivation</td>
+      <td><strong>Argon2id</strong></td>
+      <td>Memory-hard, brute-force resistant. Used for password-derived keys.</td>
+    </tr>
+  </table>
+
+  <!-- WHY THIS IS THE RIGHT DESIGN -->
+  <hr>
+  <h2>Why This Design Is Correct</h2>
+
+  <div class="why">
+    <div class="why-item">
+      <div class="why-icon">🔑</div>
+      <div class="why-text"><strong>No single point of failure.</strong> Any 3 of 5 shares works. Losing 2 shares simultaneously — in different physical locations — is practically impossible by accident.</div>
+    </div>
+    <div class="why-item">
+      <div class="why-icon">🏛️</div>
+      <div class="why-text"><strong>No central authority can help or hurt you.</strong> No party holds enough to reconstruct your key. A court order to a cloud provider gets them one encrypted share — useless.</div>
+    </div>
+    <div class="why-item">
+      <div class="why-icon">⚛️</div>
+      <div class="why-text"><strong>Quantum computers cannot break it.</strong> ML-DSA is the NIST 2024 post-quantum standard. Your identity is secure against future quantum attacks.</div>
+    </div>
+    <div class="why-item">
+      <div class="why-icon">👁️</div>
+      <div class="why-text"><strong>You reveal only what you choose.</strong> SD-JWT selective disclosure means each attribute is independently provable. You are never forced to over-share.</div>
+    </div>
+    <div class="why-item">
+      <div class="why-icon">🔄</div>
+      <div class="why-text"><strong>Every failure scenario has a recovery path.</strong> Lost device, lost paper, changed biometrics, complete disaster — every path is mapped. None requires a trusted third party.</div>
+    </div>
+    <div class="why-item">
+      <div class="why-icon">🧬</div>
+      <div class="why-text"><strong>Biometric change is survivable.</strong> The biometric anchor is a derived key, not raw biometrics. It can be re-derived using the paper QR + social path, without ever needing to store biometrics anywhere.</div>
+    </div>
+    <div class="why-item">
+      <div class="why-icon">⚖️</div>
+      <div class="why-text"><strong>GDPR compliant by design.</strong> Personal data never touches the blockchain. Credentials live with you. The right to be forgotten is built in: delete your shares, your data is gone.</div>
+    </div>
+  </div>
+
+  <div style="margin-top: 3rem; padding: 1.5rem; background: #0c1a3a; border: 1px solid #1d4ed8; border-radius: 12px;">
+    <p style="color: #93c5fd; font-size: .95rem; margin: 0;">
+      <strong style="color: #e2e8f0;">FreID</strong> is the identity system DigiD should have been: decentralized, quantum-safe, biometrically secured, selectively disclosable, and recoverable without any central authority. It is owned entirely by the person it identifies.
+    </p>
+  </div>
+
+  <p style="margin-top: 2rem; font-size: .8rem; color: #334155;">FreID Architecture Document · Built for sovereignty · Open source</p>
+
+</div>
+</body>
+</html>
